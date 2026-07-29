@@ -1,0 +1,69 @@
+import { spawn } from "node:child_process";
+import { pipeline } from "node:stream/promises";
+import { Storage } from "megajs";
+import cron from "node-cron";
+import type { Writable } from "node:stream";
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing required env var: ${name}`);
+  return value;
+}
+
+const STORAGE_DOMAIN_NAME = requireEnv("STORAGE_DOMAIN_NAME");
+const POSTGRES_HOST = requireEnv("POSTGRES_HOST");
+const POSTGRES_PORT = requireEnv("POSTGRES_PORT");
+const POSTGRES_USER = requireEnv("POSTGRES_USER");
+const POSTGRES_DATABASE = requireEnv("POSTGRES_DATABASE");
+const POSTGRES_PASSWORD = requireEnv("POSTGRES_PASSWORD");
+const MEGA_EMAIL = requireEnv("MEGA_EMAIL");
+const MEGA_PASSWORD = requireEnv("MEGA_PASSWORD");
+
+const storage = new Storage({
+  email: MEGA_EMAIL,
+  password: MEGA_PASSWORD,
+});
+
+cron.schedule("0 * * * *", async () => {
+  await storage.ready;
+
+  const timestamp = new Date().toISOString().replace(/[:]/g, "-");
+
+  const dump = spawn("pg_dump", [
+    `--host=${POSTGRES_HOST}`,
+    `--port=${POSTGRES_PORT}`,
+    `--username=${POSTGRES_USER}`,
+    `--dbname=${POSTGRES_DATABASE}`,
+    "--data-only",
+    "--no-owner",
+    "--no-privileges",
+    "--exclude-table=__drizzle_migrations",
+  ], {
+    env: {
+      ...process.env,
+      PGPASSWORD: POSTGRES_PASSWORD,
+    },
+  });
+
+  const gzip = spawn("gzip");
+  dump.stdout.pipe(gzip.stdin);
+
+  const directory = `pg-backup-agent/${STORAGE_DOMAIN_NAME}/${POSTGRES_DATABASE}`;
+  let currentDirectory = storage.root;
+
+  for (const folderName of directory.split("/")) {
+    const existingFolder = currentDirectory.children?.find(child => child.name === folderName);
+    currentDirectory = existingFolder ?? await currentDirectory.mkdir(folderName);
+  }
+
+  const uploadStream = currentDirectory.upload({
+    name: `${timestamp}.sql.gz`,
+    // @ts-expect-error why mega why?
+    allowUploadBuffering: true,
+  });
+
+  await pipeline(gzip.stdout, uploadStream as unknown as Writable);
+
+  // eslint-disable-next-line no-console
+  console.log("Backup complete");
+});
