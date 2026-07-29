@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ESNext"],
+    "paths": {
+    },
+  },
+  "include": [
+    "**/*.ts",
+  ],
+  "exclude": ["node_modules", "dist"]
+}

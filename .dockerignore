@@ -1,0 +1,14 @@
+node_modules
+.git
+.github
+.gitignore
+Dockerfile
+.dockerignore
+dist
+.env.example
+.env
+.env*.local
+.releaserc
+
+# macos
+.DS_Store
