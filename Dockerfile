@@ -12,5 +12,5 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
-RUN apk add --no-cache postgresql17-client
+RUN apk add --no-cache postgresql18-client
 CMD ["node", "dist/index.js"]
