@@ -2,11 +2,15 @@
   "compilerOptions": {
     "types": ["node"],
     "lib": ["ESNext"],
-    "paths": {
-    },
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {}
   },
   "include": [
-    "**/*.ts",
+    "**/*.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
