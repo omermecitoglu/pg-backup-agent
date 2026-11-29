@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Storage } from "megajs";
 import cron from "node-cron";
+import { DEFAULT_RETENTION_DAYS, cleanupOldBackups } from "./cleanup";
 import type { Writable } from "node:stream";
 
 function requireEnv(name: string): string {
@@ -19,12 +20,17 @@ const POSTGRES_PASSWORD = requireEnv("POSTGRES_PASSWORD");
 const MEGA_EMAIL = requireEnv("MEGA_EMAIL");
 const MEGA_PASSWORD = requireEnv("MEGA_PASSWORD");
 
+const retentionDays = process.env.RETENTION_DAYS
+  ? Number.parseInt(process.env.RETENTION_DAYS, 10)
+  : DEFAULT_RETENTION_DAYS;
+const RETENTION_MS = retentionDays * 24 * 60 * 60 * 1000;
+
 const storage = new Storage({
   email: MEGA_EMAIL,
   password: MEGA_PASSWORD,
 });
 
-cron.schedule("0 * * * *", async () => {
+async function backup() {
   await storage.ready;
 
   const timestamp = new Date().toISOString().replace(/[:]/g, "-");
@@ -64,6 +70,27 @@ cron.schedule("0 * * * *", async () => {
 
   await pipeline(gzip.stdout, uploadStream as unknown as Writable);
 
+  await uploadStream.complete;
+
+  const deletedFiles = await cleanupOldBackups(currentDirectory, RETENTION_MS);
+  if (deletedFiles.length > 0) {
+    // eslint-disable-next-line no-console
+    console.log(`Cleaned up ${deletedFiles.length} old backup(s)`);
+  }
+
   // eslint-disable-next-line no-console
   console.log("Backup complete");
-});
+}
+
+if (process.env.RUN_ONCE === "true") {
+  await backup();
+} else {
+  cron.schedule("0 * * * *", async () => {
+    try {
+      await backup();
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("Backup failed:", error);
+    }
+  });
+}
