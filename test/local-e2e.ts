@@ -125,7 +125,7 @@ async function testRetentionCleanup(): Promise<void> {
   ];
 
   const folder = { children: filesInFolder };
-  const removed = await cleanupOldBackups(folder, retentionDays * dayMs, now);
+  const removed = await cleanupOldBackups(folder, retentionDays * dayMs, now, 0);
 
   // eslint-disable-next-line no-console
   console.log(`✓ Retention cleanup identified ${removed.length} files older than ${retentionDays} days:`);

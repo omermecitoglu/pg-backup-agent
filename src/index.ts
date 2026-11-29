@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Storage } from "megajs";
 import cron from "node-cron";
-import { DEFAULT_RETENTION_DAYS, cleanupOldBackups } from "./cleanup";
+import { DEFAULT_RETENTION_DAYS, cleanupOldBackups } from "./cleanup.ts";
+import type { EventEmitter } from "node:events";
 import type { Writable } from "node:stream";
 
 function requireEnv(name: string): string {
@@ -28,6 +29,12 @@ const RETENTION_MS = retentionDays * 24 * 60 * 60 * 1000;
 const storage = new Storage({
   email: MEGA_EMAIL,
   password: MEGA_PASSWORD,
+  keepalive: false,
+});
+
+(storage.api as unknown as EventEmitter).on("error", (error: unknown) => {
+  // eslint-disable-next-line no-console
+  console.warn("MEGA API warning:", error);
 });
 
 async function backup() {

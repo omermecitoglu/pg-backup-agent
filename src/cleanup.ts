@@ -3,6 +3,7 @@ import type { MutableFile } from "megajs";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_RETENTION_DAYS = 7;
 export const DEFAULT_RETENTION_MS = DEFAULT_RETENTION_DAYS * ONE_DAY_MS;
+export const DEFAULT_DELETE_DELAY_MS = 500;
 
 export interface FileLike {
   name?: string | null,
@@ -39,10 +40,13 @@ export function getBackupFileTimestamp(file: FileLike): number | null {
   return null;
 }
 
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 export async function cleanupOldBackups(
   folder: FolderLike,
   retentionMs = DEFAULT_RETENTION_MS,
   now = Date.now(),
+  delayMs = DEFAULT_DELETE_DELAY_MS,
 ): Promise<string[]> {
   const deletedFiles: string[] = [];
   const cutoffTime = now - retentionMs;
@@ -60,10 +64,18 @@ export async function cleanupOldBackups(
     if (fileTime !== null && fileTime < cutoffTime) {
       // eslint-disable-next-line no-console
       console.log(`Deleting old backup: ${file.name}`);
-      if (typeof file.delete === "function") {
-        await file.delete(true);
+      try {
+        if (typeof file.delete === "function") {
+          await file.delete(true);
+        }
+        deletedFiles.push(file.name);
+        if (delayMs > 0) {
+          await sleep(delayMs);
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(`Failed to delete old backup ${file.name}:`, error);
       }
-      deletedFiles.push(file.name);
     }
   }
 

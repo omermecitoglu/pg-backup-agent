@@ -75,7 +75,7 @@ test("cleanupOldBackups deletes files older than 1 week and preserves newer ones
     children: [oldFile, recentFile, directoryItem, nonBackupFile],
   };
 
-  const deleted = await cleanupOldBackups(folder, DEFAULT_RETENTION_MS, now);
+  const deleted = await cleanupOldBackups(folder, DEFAULT_RETENTION_MS, now, 0);
 
   assert.deepEqual(deleted, ["2026-11-20T12-00-00.000Z.sql.gz"]);
   assert.deepEqual(deletedPermanentArgs, [true], "Expected permanent deletion");
@@ -83,11 +83,11 @@ test("cleanupOldBackups deletes files older than 1 week and preserves newer ones
 
 test("cleanupOldBackups handles empty children gracefully", async () => {
   const emptyFolder = { children: [] };
-  const deletedEmpty = await cleanupOldBackups(emptyFolder);
+  const deletedEmpty = await cleanupOldBackups(emptyFolder, DEFAULT_RETENTION_MS, Date.now(), 0);
   assert.deepEqual(deletedEmpty, []);
 
   const nullFolder = {};
-  const deletedNull = await cleanupOldBackups(nullFolder);
+  const deletedNull = await cleanupOldBackups(nullFolder, DEFAULT_RETENTION_MS, Date.now(), 0);
   assert.deepEqual(deletedNull, []);
 });
 
@@ -118,7 +118,30 @@ test("cleanupOldBackups respects custom retention periods", async () => {
     children: [threeDaysAgo, oneDayAgo],
   };
 
-  await cleanupOldBackups(folder, twoDaysMs, now);
+  await cleanupOldBackups(folder, twoDaysMs, now, 0);
 
   assert.deepEqual(deletedFiles, ["2026-11-26T12-00-00.000Z.sql.gz"]);
+});
+
+test("cleanupOldBackups catches errors on individual file deletion and continues", async () => {
+  const now = Date.parse("2026-11-29T12:00:00.000Z");
+  const failedFile: FileLike = {
+    name: "2026-11-15T12-00-00.000Z.sql.gz",
+    directory: false,
+    delete: () => Promise.reject(new Error("EAGAIN: temporary congestion")),
+  };
+
+  const successfulFile: FileLike = {
+    name: "2026-11-16T12-00-00.000Z.sql.gz",
+    directory: false,
+    delete: () => Promise.resolve(),
+  };
+
+  const folder = {
+    children: [failedFile, successfulFile],
+  };
+
+  const deleted = await cleanupOldBackups(folder, DEFAULT_RETENTION_MS, now, 0);
+
+  assert.deepEqual(deleted, ["2026-11-16T12-00-00.000Z.sql.gz"]);
 });
