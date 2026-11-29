@@ -79,6 +79,17 @@ async function backup() {
 
   await uploadStream.complete;
 
+  // Reload the file tree so we only see files that actually exist on MEGA
+  await storage.reload(true);
+
+  // Re-navigate to the backup directory after reload
+  currentDirectory = storage.root;
+  for (const folderName of directory.split("/")) {
+    const existingFolder = currentDirectory.children?.find(child => child.name === folderName);
+    if (!existingFolder) break;
+    currentDirectory = existingFolder;
+  }
+
   const deletedFiles = await cleanupOldBackups(currentDirectory, RETENTION_MS);
   if (deletedFiles.length > 0) {
     // eslint-disable-next-line no-console
