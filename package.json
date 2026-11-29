@@ -3,6 +3,8 @@
   "scripts": {
     "lint": "eslint --flag unstable_native_nodejs_ts_config",
     "lint:fix": "eslint --fix --flag unstable_native_nodejs_ts_config",
+    "test": "node --test 'tests/**/*.test.ts'",
+    "test:local": "node test/local-e2e.ts",
     "build": "tsdown"
   },
   "dependencies": {
